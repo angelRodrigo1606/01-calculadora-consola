@@ -134,7 +134,8 @@ T-23, T-24 (tras todo)
 **Detalle.**
 
 - `ExitCode(IntEnum)`: `SUCCESS = 0`, `INTERNAL = 1`, `USAGE = 2`, `SYNTAX = 3`, `ARITHMETIC = 4`, `INPUT = 5`, `EXTENSION = 6`.
-- `CalcError(Exception)` con `message: str`, `position: int | None`, `code: int`, `kind: str`.
+- `CalcError(Exception)` con `message: str`, `position: int | None`, `code: int`, `kind: str`. El constructor acepta `message` y `position`; cada subclase fija su `code` y `kind` por defecto.
+- `with_position(position: int) -> CalcError`: devuelve `self` si ya tiene posición; si no, devuelve una copia del mismo tipo con la posición indicada. Lo usa el evaluador para completar los errores que llegan de helpers y operadores.
 - Subclases: `LexError`, `ParseError`, `EvalError`, `DivisionByZeroError`, `NumericOverflowError`, `DomainError`, `UndefinedConstantError`, `RegistryError`, `UsageError`, `InputLimitError`.
 - Valores por defecto coherentes: léxico/sintaxis → 3, aritmético → 4, uso → 2, entrada → 5, extensión → 6.
 - Método `render(source: str) -> str` que produzca el mensaje con columna 1-based y la línea de caret, por ejemplo:
@@ -152,7 +153,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 
 **Depende de.** T-02.
 
-**Validación.** Pruebas parametrizadas de: código por subclase, columna 1-based, caret en posición correcta, posición al final, `position=None`, mensaje sin duplicar el prefijo de tipo.
+**Validación.** Pruebas parametrizadas de: código por subclase, columna 1-based, caret en posición correcta, posición al final, `position=None`, mensaje sin duplicar el prefijo de tipo y `with_position` (conserva la posición existente y crea una copia del mismo tipo cuando falta).
 
 **Commit sugerido.** `feat(errors): define errores tipados y códigos de salida`
 
@@ -222,7 +223,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 - Prefijos: `+`, `-`, derechos.
 - Funciones: `abs(x)`, `max(a, b, ...)`, `min(a, b, ...)`; variádicas con al menos un argumento.
 - Las funciones de evaluación reciben `Sequence[Decimal]` y devuelven `Decimal`; no capturan excepciones de `Decimal` (las traducirá el evaluador con la posición correcta).
-- División y módulo con divisor cero lanzan `decimal.DivisionByZero` para que el evaluador lo traduzca.
+- La división deja propagar `decimal.DivisionByZero`. El módulo se implementa en este módulo como `decimal_modulo(a, b)` con `a.remainder(b)` y corrección de signo del divisor; la potencia usa `guarded_power(base, exponent)`. Ambos lanzan `DivisionByZeroError`, `DomainError` o `NumericOverflowError` con `position=None`; el evaluador completa la posición con `with_position`.
 - `abs`/`max`/`min` no deben producir resultados no finitos con entradas finitas.
 - No registrar `sqrt` en v1; queda como extensión.
 
@@ -230,7 +231,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 
 **Depende de.** T-06.
 
-**Validación.** Cada operador devuelve el valor esperado con `Decimal`: `2+3=5`, `7/2=3.5`, `2^10=1024`, `abs(-3)=3`, `max(1,5,2)=5`, `min(1,5,2)=1`; `build_registry()` no lanza y contiene exactamente los símbolos esperados.
+**Validación.** Cada operador devuelve el valor esperado con `Decimal`: `2+3=5`, `7/2=3.5`, `2^10=1024`, `-7%3=2`, `7%-3=-2`, `abs(-3)=3`, `max(1,5,2)=5`, `min(1,5,2)=1`; `0^0=1`; `0^-1` y `(-2)^0.5` producen errores sin posición; `build_registry()` no lanza y contiene exactamente los símbolos esperados.
 
 **Commit sugerido.** `feat(operators): registra los operadores integrados`
 
@@ -381,25 +382,24 @@ Además: profundidad por encima de `--max-depth` lanza `InputLimitError`; un reg
 
 ### [ ] T-12 · Implementar utilidades numéricas
 
-**Descripción.** Crear `numeric.py` con la construcción del contexto decimal, el mapeo de modos de redondeo, el módulo con signo del divisor, las guardas de potencia y el formateo de resultados.
+**Descripción.** Crear `numeric.py` con la construcción del contexto decimal, el mapeo de modos de redondeo, la validación de configuración, la comprobación de finitud y el formateo de resultados. La semántica de módulo y potencia vive en `operators.py` (T-07).
 
 **Detalle.**
 
 - `ROUNDING_MODES: dict[str, str]` que mapea nombres de CLI (`HALF_UP`, `HALF_EVEN`, `HALF_DOWN`, `UP`, `DOWN`, `CEILING`, `FLOOR`, `05UP`) a constantes de `decimal`; búsqueda sin distinguir mayúsculas.
 - `build_context(precision: int, rounding: str) -> decimal.Context` con `Emax=999_999`, `Emin=-999_999` y traps `InvalidOperation`, `DivisionByZero`, `Overflow`.
 - `validate_precision` (1–1000) y `validate_rounding` con mensajes de uso claros.
-- `decimal_modulo(a, b)`: si `b == 0` lanzar `DivisionByZeroError`; usar `a.remainder(b)`; si el resto no es cero y su signo difiere del de `b`, sumar `b`; devolver cero normalizado (`Decimal(0)` si `r == 0`).
-- `guarded_power(base, exponent)`: `0^0 = 1`; `0` con exponente negativo → `DivisionByZeroError`; base negativa con exponente no entero → `DomainError`; `abs(exponent) > 10_000` → `NumericOverflowError`; delegar en `base ** exponent`.
-- `ensure_finite(value, position)` que convierta `NaN`/`Infinity` en `NumericOverflowError` o `DomainError` según corresponda.
+- `ensure_finite(value, position)` que convierta `NaN`/`Infinity` en `NumericOverflowError` o `DomainError` con la posición recibida.
 - `format_result(value) -> str`: notación plana, sin ceros finales ni punto sobrante, `-0 → 0`, y notación científica solo si la representación plana supera 100 caracteres.
+- No duplicar en `numeric.py` la lógica de módulo ni de potencia: esas funciones pertenecen a `operators.py` y reciben la posición del evaluador.
 
 **Archivos.** `src/calculator/numeric.py`, `tests/test_numeric.py`.
 
 **Depende de.** T-04.
 
-**Validación.** Pruebas de: cada modo de redondeo, precisión fuera de rango, `1/3` con `prec=5` y `HALF_UP` → `0.33333`, `HALF_EVEN` en empates, `-7 % 3` y `7 % -3` con el helper, `0^0`, `0^-1`, `(-2)^0.5`, exponente 10 001, `0.30 → 0.3`, `-0.00 → 0`, valores extremos con notación científica.
+**Validación.** Pruebas de: cada modo de redondeo, precisión fuera de rango, redondeo en empates, `ensure_finite` con `NaN`/`Infinity` y posición, `0.30 → 0.3`, `-0.00 → 0`, valores extremos con notación científica. Los casos de módulo y potencia se prueban en T-07 y T-14.
 
-**Commit sugerido.** `feat(numeric): añade contexto decimal, módulo y formato`
+**Commit sugerido.** `feat(numeric): añade contexto decimal y formato`
 
 ---
 
@@ -414,8 +414,10 @@ Además: profundidad por encima de `--max-depth` lanza `InputLimitError`; un reg
 - `UnaryOp`/`BinaryOp` → resolver `OperatorSpec` por símbolo; evaluar operandos; invocar `spec.evaluate([...])`; comprobar finitud.
 - `Call` → resolver por nombre, evaluar argumentos y validar aridad de nuevo (defensa en profundidad); invocar.
 - `Constant` → `ANS` y `MEM` desde `state`; `ANS` indefinido y cualquier otro nombre → `UndefinedConstantError` con la posición del identificador. `MEM` siempre está definido (inicia en 0).
-- Capturar `decimal.DivisionByZero` → `DivisionByZeroError`; `decimal.Overflow` → `NumericOverflowError`; `decimal.InvalidOperation` → `DomainError`; `decimal.Inexact` no se captura (no está en traps).
-- No capturar `CalcError`; propagarla.
+- Envolver la invocación de `spec.evaluate` y de los helpers numéricos en un `try`:
+  - capturar `CalcError` y relanzarla con `exc.with_position(node.position)` para completar la columna si llegó sin posición;
+  - capturar `decimal.DivisionByZero` → `DivisionByZeroError`; `decimal.Overflow` → `NumericOverflowError`; `decimal.InvalidOperation` → `DomainError`; `decimal.Inexact` no se captura (no está en traps).
+- No convertir un `CalcError` en otro tipo ni descartar su mensaje; solo se completa la posición cuando falta.
 - El contexto se usa con `decimal.localcontext(context)` para no mutar el hilo.
 - Las operaciones se evalúan de izquierda a derecha; sin cortocircuitos.
 
@@ -431,18 +433,18 @@ Además: profundidad por encima de `--max-depth` lanza `InputLimitError`; un reg
 | `0.1*3` | `0.3` |
 | `1/3` con `prec=5, HALF_UP` | `0.33333` |
 | `1/0` | `DivisionByZeroError` con posición del `/` |
-| `1%0` | `DivisionByZeroError` |
+| `1%0` | `DivisionByZeroError` con posición del `%` |
 | `-7%3` | `2` |
 | `7%-3` | `-2` |
 | `0^0` | `1` |
-| `0^-1` | `DivisionByZeroError` |
-| `(-2)^0.5` | `DomainError` |
-| `2^10001` | `NumericOverflowError` |
+| `0^-1` | `DivisionByZeroError` con posición del `^` |
+| `(-2)^0.5` | `DomainError` con posición del `^` |
+| `2^10001` | `NumericOverflowError` con posición del `^` |
 | `ANS+1` sin ANS | `UndefinedConstantError` |
 | `hola` | `UndefinedConstantError` |
 | `max(1,2,3)+1` | `4` |
 
-Además: el contexto global de `decimal` no cambia tras evaluar; posiciones de error correctas.
+Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError` que salga de un operador o helper, incluido el de `1%0`, `0^-1` y `(-2)^0.5`, lleva la posición del operador correspondiente.
 
 **Commit sugerido.** `feat(evaluator): evalúa el AST con errores posicionales`
 
@@ -484,7 +486,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; posiciones de e
 - `record(expression, result, precision, rounding)` añade entrada con índice consecutivo y actualiza `ans`.
 - `undo() -> HistoryEntry | None`: elimina la última entrada y restaura `ans` al resultado anterior o `None`; no toca `memory`.
 - `repeat_expression() -> str | None`: devuelve la expresión de la última entrada sin evaluarla.
-- `memory_add(value)`, `memory_subtract(value)`, `reset_memory()`.
+- `memory_add(value)`, `memory_subtract(value)`.
 - `history_view()` para que la CLI formatee sin acoplarse a la lista.
 - Sin persistencia ni acceso a archivos.
 - Con historial vacío, `undo()` y `repeat_expression()` devuelven `None`; la CLI decide el `UsageError`.
@@ -509,7 +511,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; posiciones de e
 - Repetir no modifica el historial por sí mismo (solo devuelve la expresión).
 - Índices consecutivos tras deshacer y volver a registrar.
 - Resultado negativo, cero y decimal.
-- Independencia entre `reset_memory()` y el historial.
+- Memoria acumulativa: varios `M+`/`M-` seguidos y comprobación de que el historial no cambia.
 
 **Archivos.** `tests/test_state.py`.
 

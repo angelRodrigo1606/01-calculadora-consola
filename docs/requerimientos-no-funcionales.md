@@ -3,7 +3,7 @@
 ## Restricciones de diseño
 
 - **RNF-01 — Sin evaluación dinámica.** El código no debe usar `eval`, `exec`, `compile` sobre entrada del usuario ni librerías de evaluación de expresiones. Todo el análisis es propio.
-- **RNF-02 — Dependencias mínimas.** En ejecución solo se usa la biblioteca estándar de Python (`decimal`, `argparse`, `dataclasses`, `enum`, `re`, `sys`). Las pruebas usan `pytest` como única dependencia de desarrollo, junto con módulos estándar como `random` para los casos generativos.
+- **RNF-02 — Dependencias mínimas.** En ejecución solo se usa la biblioteca estándar de Python (`decimal`, `argparse`, `dataclasses`, `enum`, `re`, `sys`). Las herramientas de desarrollo se declaran en el grupo `dev` y se gestionan con uv: `pytest` para pruebas, `Ruff` para formato y lint y, si se adopta, `coverage`/`pytest-cov` para cobertura. Ninguna se usa en tiempo de ejecución. Los casos generativos pueden usar módulos estándar como `random`.
 - **RNF-03 — Versión de Python.** El proyecto debe funcionar en Python 3.11 o superior, sin APIs obsoletas ni dependencias nativas.
 
 ## Corrección y fiabilidad

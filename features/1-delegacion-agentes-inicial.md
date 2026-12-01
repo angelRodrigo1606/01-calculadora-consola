@@ -70,6 +70,7 @@ class CalcError(Exception):
     code: int
     kind: str
     def render(self, source: str) -> str: ...
+    def with_position(self, position: int) -> CalcError: ...
 
 # tokens.py (A2)
 class TokenKind(StrEnum): ...
@@ -204,9 +205,9 @@ Reglas de contrato:
 **Tareas.**
 
 - **T-06:** `Associativity`, `OperatorKind`, `OperatorSpec`, `OperatorRegistry` con validaciones y `RegistryError`.
-- **T-07:** `build_registry()` con `+ - * / % ^`, prefijos `+ -` y funciones `abs`, `max`, `min`.
+- **T-07:** `build_registry()` con `+ - * / % ^`, prefijos `+ -`, funciones `abs`, `max`, `min` y la semántica de módulo (`decimal_modulo`) y potencia (`guarded_power`).
 
-**Restricciones.** Las funciones de operador no capturan excepciones de `Decimal`; las traducirá A5. No registrar `//`, `sqrt` ni funciones de usuario en v1; se reservan para la prueba de extensión.
+**Restricciones.** Las funciones de operador no capturan excepciones de `Decimal`; las traducirá A5. `decimal_modulo` y `guarded_power` lanzan `CalcError` con `position=None`; A5 completa la posición. No registrar `//`, `sqrt` ni funciones de usuario en v1; se reservan para la prueba de extensión.
 
 **Entrada.** T-04 (errores) y T-02.
 
@@ -216,7 +217,7 @@ Reglas de contrato:
 
 - A A2: `symbols()` ordenado por longitud y símbolos registrados.
 - A A4: `get`, precedencias, asociatividad, aridades.
-- A A5: `build_registry()` y semántica de cada operador.
+- A A5: `build_registry()`, semántica de cada operador y errores sin posición de `decimal_modulo`/`guarded_power`.
 
 ---
 
@@ -245,12 +246,12 @@ Reglas de contrato:
 
 ### A5 · Núcleo numérico y evaluador
 
-**Misión.** Implementar la aritmética decimal, el formato, las guardas y el recorrido del AST.
+**Misión.** Implementar el contexto decimal, el formato, la comprobación de finitud y el recorrido del AST. La semántica de módulo y potencia pertenece a A3.
 
 **Tareas.**
 
-- **T-12:** `build_context`, validación de precisión/redondeo, `decimal_modulo`, `guarded_power`, `ensure_finite`, `format_result`.
-- **T-13:** `evaluate` con `localcontext`, constantes `ANS`/`MEM`, traducción de excepciones de `decimal` a errores propios.
+- **T-12:** `build_context`, validación de precisión/redondeo, `ensure_finite`, `format_result`.
+- **T-13:** `evaluate` con `localcontext`, constantes `ANS`/`MEM`, captura de `CalcError` para completar la posición con `with_position`, y traducción de excepciones de `decimal` a errores propios.
 - **T-14:** suite de exactitud, redondeo, errores y generativa con semilla fija.
 
 **Restricciones.** No usar `float`. No mutar el contexto global. No imprimir resultados ni decidir códigos de salida. No reimplementar el parser.
@@ -272,7 +273,7 @@ Reglas de contrato:
 
 **Tareas.**
 
-- **T-15:** `HistoryEntry`, `SessionState`, `record`, `undo`, `repeat_expression`, `memory_add`, `memory_subtract`, `reset_memory`, `history_view`.
+- **T-15:** `HistoryEntry`, `SessionState`, `record`, `undo`, `repeat_expression`, `memory_add`, `memory_subtract`, `history_view`.
 - **T-16:** pruebas de interacción historial/`ANS`/memoria.
 
 **Restricciones.** No evaluar expresiones ni acceder a archivos. No acoplar la CLI. `undo` restaura `ANS` y no toca memoria.

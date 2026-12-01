@@ -15,11 +15,12 @@ Los documentos de `docs/` son la fuente de verdad del alcance y las decisiones t
 ## Reglas de Python
 
 - Python 3.11 o superior.
-- Solo biblioteca estándar en ejecución. `pytest` es la única dependencia de desarrollo.
+- Solo biblioteca estándar en ejecución. Las herramientas de desarrollo se declaran en el grupo `dev` con `uv add --dev` (pytest, Ruff y, si se adopta, cobertura); ninguna se usa en runtime.
+- Gestiona el entorno con uv (`uv sync`, `uv run`); no uses `pip` ni entornos virtuales externos.
 - Prohibido `eval`, `exec`, `compile` sobre entrada del usuario y cualquier librería que evalúe cadenas.
 - Usa anotaciones de tipo en funciones y estructuras públicas.
 - Nombres de variables, funciones y clases en inglés; docstrings y comentarios en español.
-- Formato y lint con **Ruff**: `ruff format` y `ruff check`, longitud de línea 100.
+- Formato y lint con **Ruff**: `uv run ruff format` y `uv run ruff check`, longitud de línea 100.
 - No dejes código muerto, imports sin usar ni `print` de depuración.
 - No silencies errores con `except Exception: pass`; captura excepciones concretas y propaga o informa con contexto.
 - Mantén la separación por capas descrita en los requerimientos: tokenizador, parser, evaluador, registro de operadores, estado/historial y CLI no deben mezclarse.

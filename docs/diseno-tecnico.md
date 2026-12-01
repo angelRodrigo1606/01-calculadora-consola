@@ -53,9 +53,9 @@ src/calculator/
     tokenizer.py         # análisis léxico
     ast_nodes.py         # Number, UnaryOp, BinaryOp, Call, Constant
     registry.py          # OperatorSpec, OperatorRegistry
-    operators.py         # registro de operadores integrados
+    operators.py         # registro de operadores integrados y semántica aritmética
     parser.py            # descenso recursivo → AST
-    numeric.py           # contexto decimal, módulo, formato
+    numeric.py           # contexto decimal, redondeo y formato
     evaluator.py         # recorrido del AST
     state.py             # SessionState, HistoryEntry
     cli.py               # argparse, modos interactivo/no interactivo
@@ -167,7 +167,7 @@ El evaluador es un `match` sobre el nodo que devuelve `Decimal`:
 3. `Call` → busca la función registrada, evalúa los argumentos y valida la aridad.
 4. `Constant` → resuelve `ANS` y `MEM` desde el estado; si no están definidos, `UndefinedConstantError`. Un identificador desconocido que no es función ni constante también se reporta como `UndefinedConstantError` (código 4), no como error de sintaxis: `hola` produce ese error, mientras que `hola mundo` produce `ParseError` en la columna de `mundo`.
 
-La posición del operador/nombre se propaga al error para señalar la causa exacta. La evaluación es de abajo hacia arriba y de izquierda a derecha, sin cortocircuitos (no hay operadores lógicos).
+La posición del operador/nombre se propaga al error para señalar la causa exacta. Las funciones de operador, incluidas `decimal_modulo` y `guarded_power`, no conocen el token: si lanzan un `CalcError` lo hacen con `position=None`; el evaluador lo captura y llama a `exc.with_position(node.position)` antes de relanzarlo. Las excepciones de `decimal` se traducen en el mismo punto. Así ningún error aritmético queda sin columna y las capas inferiores no necesitan conocer posiciones. La evaluación es de abajo hacia arriba y de izquierda a derecha, sin cortocircuitos (no hay operadores lógicos).
 
 ## 8. Registro de operadores
 
@@ -224,6 +224,7 @@ Política de exactitud:
 - La división y las potencias no enteras pueden no ser finitas (`1/3`); se calculan con la precisión configurada y se redondean con la política elegida. "Exacto" significa sin artefactos binarios, no que todo cociente sea finito.
 - Módulo con signo del divisor: se calcula con `r = a.remainder(b)`, que es exacto y toma el signo del dividendo; si `r != 0` y el signo de `r` difiere del de `b`, se corrige con `r = r + b`. Este enfoque no depende de la precisión del contexto, a diferencia de derivar el cociente de una división redondeada, que puede dar un resto erróneo con operandos muy grandes. Un divisor cero produce `DivisionByZeroError`.
 - Potencia: exponente entero → resultado exacto si cabe; `0^0 = 1`, igual que Python y `Decimal`, sin error; base negativa con exponente no entero → `DomainError`; `0` elevado a negativo → `DivisionByZeroError`; exponentes con valor absoluto mayor que `MAX_POWER_EXPONENT` (10 000) → `NumericOverflowError` para evitar cálculos desmedidos.
+- `decimal_modulo` y `guarded_power` viven en `operators.py` porque son semántica de los operadores `%` y `^`, no utilidades de formato. No reciben la posición del token: lanzan `DivisionByZeroError`, `DomainError` o `NumericOverflowError` con `position=None`. El evaluador completa la posición con `with_position` al invocarlos. `ensure_finite` sí recibe la posición porque lo llama directamente el evaluador.
 - Tras cada operación se comprueba `result.is_finite()`; `NaN` o `Infinity` se convierten en error, nunca se imprimen.
 
 Formato de salida (`numeric.format_result`):
@@ -240,6 +241,9 @@ class CalcError(Exception):
     message: str
     position: int | None
     code: int
+    kind: str
+
+    def with_position(self, position: int) -> CalcError: ...
 
 class LexError(CalcError): ...
 class ParseError(CalcError): ...
@@ -253,7 +257,7 @@ class UsageError(CalcError): ...
 class InputLimitError(CalcError): ...   # longitud o profundidad excedidas, código 5
 ```
 
-Cada error lleva un `kind` legible (`sintaxis`, `aritmético`, `uso`, `extensión`) y una posición. La CLI imprime:
+Cada error lleva un `kind` legible (`sintaxis`, `aritmético`, `uso`, `extensión`) y una posición. `with_position` devuelve `self` si el error ya tiene posición y, si no, una copia del mismo tipo con la posición indicada; el evaluador lo usa para completar los errores de operadores y helpers sin perder su tipo ni su mensaje. La CLI imprime:
 
 ```
 error de sintaxis (columna 5): se esperaba un operando después de '*'
@@ -338,7 +342,7 @@ Comandos interactivos (solo en modo interactivo; empiezan por `:` para no colisi
 | `:m- [expr]` | resta de `M` el valor de `expr`; sin argumento usa `ANS` |
 | `:quit`, `:exit`, `:q` | sale con código 0 |
 
-`Ctrl-C` cancela la línea actual y vuelve al prompt; `Ctrl-D` (EOF) sale con 0. Los comandos con argumento (`:m+ 2*3`) tokenizan y evalúan la expresión con el mismo pipeline, sin registrarla en el historial. `:m+` y `:m-` sin argumento con `ANS` indefinido producen el mismo error que usar `ANS` en una expresión (`UndefinedConstantError`), mostrado sin perder el estado (RF-16).
+`Ctrl-C` cancela la línea actual y vuelve al prompt; `Ctrl-D` (EOF) sale con 0. Los comandos con argumento (`:m+ 2*3`) tokenizan y evalúan la expresión con el mismo pipeline, sin registrarla en el historial. `:m+` y `:m-` sin argumento con `ANS` indefinido producen el mismo error que usar `ANS` en una expresión (`UndefinedConstantError`), mostrado sin perder el estado (RF-16). En v1 no hay comando de borrado de memoria: `M` solo cambia con `:m+` y `:m-` y empieza en 0.
 
 En modo no interactivo, un argumento que empiece por `:` produce `UsageError` (código 2): los comandos son exclusivos de la sesión interactiva.
 
