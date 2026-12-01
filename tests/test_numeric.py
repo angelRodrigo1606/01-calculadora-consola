@@ -308,3 +308,9 @@ def test_build_context_does_not_mutate_the_global_context() -> None:
 
     after = decimal.getcontext()
     assert (after.prec, after.rounding, after.Emax, after.Emin, tuple(after.traps)) == snapshot
+
+
+def test_rounding_modes_ignore_non_text_keys() -> None:
+    """Una clave que no es texto no resuelve ningún modo de redondeo."""
+    assert 5 not in ROUNDING_MODES
+    assert ROUNDING_MODES.get(5) is None  # type: ignore[arg-type]
