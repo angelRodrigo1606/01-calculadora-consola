@@ -1,0 +1,36 @@
+[project]
+name = "calculator"
+version = "0.1.0"
+description = "Calculadora de expresiones aritméticas por consola"
+readme = "README.md"
+authors = [
+    { name = "Angel", email = "angel@gmil.com" }
+]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+calc = "calculator.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+include = ["*.py", "*.pyi"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
