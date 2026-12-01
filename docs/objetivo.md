@@ -1,0 +1,3 @@
+# Objetivo
+
+Construir una calculadora de terminal capaz de evaluar expresiones aritméticas completas escritas por el usuario, respetando precedencia de operadores, paréntesis, números negativos y decimales. El alcance incluye un tokenizador y un parser propios (sin `eval`, `exec` ni librerías que evalúen cadenas), aritmética decimal exacta con redondeo configurable, manejo controlado de errores que indiquen posición y causa, historial de operaciones con consulta/repetir/deshacer, memoria (`ANS`, `M+`, `M-`), un modo interactivo y otro no interactivo con códigos de salida por tipo de error, y un registro de operadores que permita añadir nuevas operaciones sin tocar el núcleo del evaluador.
