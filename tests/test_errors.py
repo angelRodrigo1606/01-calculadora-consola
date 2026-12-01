@@ -84,6 +84,27 @@ def test_arithmetic_errors_are_eval_errors(error_type: type[EvalError]) -> None:
     assert issubclass(error_type, CalcError)
 
 
+def test_render_uses_natural_arithmetic_header() -> None:
+    """Los errores aritméticos usan «error aritmético» en la cabecera."""
+    rendered = DivisionByZeroError("división entre cero", 1).render("1/0")
+
+    assert rendered == ("error aritmético (columna 2): división entre cero\n  1/0\n   ^")
+
+
+def test_render_uses_natural_internal_header() -> None:
+    """El kind interno usa «error interno» y conserva el formato sin caret."""
+    assert CalcError("fallo").render("") == "error interno: fallo"
+
+
+def test_render_uses_generic_fallback_for_custom_kind() -> None:
+    """Un kind desconocido mantiene el fallback «error de ...»."""
+
+    class CustomError(CalcError):
+        kind = "personalizado"
+
+    assert CustomError("algo").render("") == "error de personalizado: algo"
+
+
 def test_render_includes_column_source_and_caret() -> None:
     """El render usa columna 1-based y alinea el caret con el carácter señalado."""
     error = ParseError("se esperaba un operando después de '*'", 4)

@@ -4,6 +4,15 @@ from __future__ import annotations
 
 from enum import IntEnum
 
+_ERROR_HEADERS: dict[str, str] = {
+    "sintaxis": "error de sintaxis",
+    "aritmético": "error aritmético",
+    "uso": "error de uso",
+    "entrada": "error de entrada",
+    "extensión": "error de extensión",
+    "interno": "error interno",
+}
+
 
 class ExitCode(IntEnum):
     """Códigos de salida estables del programa."""
@@ -36,13 +45,14 @@ class CalcError(Exception):
 
     def render(self, source: str) -> str:
         """Formatea el error con columna 1-based y una línea de caret alineada."""
+        prefix = _ERROR_HEADERS.get(self.kind, f"error de {self.kind}")
         if self.position is None:
-            return f"error de {self.kind}: {self.message}"
+            return f"{prefix}: {self.message}"
 
         column = max(0, min(self.position, len(source))) + 1
         indent = "  "
         caret = " " * (len(indent) + column - 1) + "^"
-        header = f"error de {self.kind} (columna {column}): {self.message}"
+        header = f"{prefix} (columna {column}): {self.message}"
         return f"{header}\n{indent}{source}\n{caret}"
 
 
