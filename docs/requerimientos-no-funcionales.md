@@ -3,7 +3,7 @@
 ## Restricciones de diseño
 
 - **RNF-01 — Sin evaluación dinámica.** El código no debe usar `eval`, `exec`, `compile` sobre entrada del usuario ni librerías de evaluación de expresiones. Todo el análisis es propio.
-- **RNF-02 — Dependencias mínimas.** En ejecución solo se usa la biblioteca estándar de Python (`decimal`, `argparse`, `dataclasses`, `enum`, `unittest`/`pytest` solo en pruebas). `pytest` es la única dependencia de desarrollo.
+- **RNF-02 — Dependencias mínimas.** En ejecución solo se usa la biblioteca estándar de Python (`decimal`, `argparse`, `dataclasses`, `enum`, `re`, `sys`). Las pruebas usan `pytest` como única dependencia de desarrollo, junto con módulos estándar como `random` para los casos generativos.
 - **RNF-03 — Versión de Python.** El proyecto debe funcionar en Python 3.11 o superior, sin APIs obsoletas ni dependencias nativas.
 
 ## Corrección y fiabilidad
@@ -27,7 +27,7 @@
 ## Mantenibilidad y pruebas
 
 - **RNF-13 — Separación por capas.** El código debe separar tokenizador, parser, evaluador, registro de operadores, estado/historial y capa CLI, con dependencias en un solo sentido.
-- **RNF-14 — Tipado y documentación.** Las funciones y estructuras públicas deben tener anotaciones de tipo y docstrings; el proyecto debe pasar una verificación de tipos estática.
+- **RNF-14 — Tipado y documentación.** Las funciones y estructuras públicas deben tener anotaciones de tipo y docstrings. No se exige una herramienta de verificación de tipos como dependencia; si en el futuro se adopta una (`mypy`, `pyright`), se declarará como dependencia de desarrollo en `stack.md`.
 - **RNF-15 — Cobertura de pruebas.** Deben existir pruebas unitarias de precedencia, asociatividad, unarios, decimales, errores con posición, historial/memoria, modos de ejecución, códigos de salida y extensión del registro, incluyendo casos límite.
 - **RNF-16 — Estilo consistente.** El código debe seguir un formato automatizado (por ejemplo, `ruff`/`black`) y un lint sin errores, aunque estas herramientas sean de desarrollo.
 

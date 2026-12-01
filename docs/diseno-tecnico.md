@@ -165,7 +165,7 @@ El evaluador es un `match` sobre el nodo que devuelve `Decimal`:
 1. `Number` → el valor exacto del literal.
 2. `BinaryOp`/`UnaryOp` → busca `OperatorSpec` en el registro y llama a `spec.evaluate(operands)` dentro del contexto decimal.
 3. `Call` → busca la función registrada, evalúa los argumentos y valida la aridad.
-4. `Constant` → resuelve `ANS` y `MEM` desde el estado; si no están definidos, `UndefinedConstantError`.
+4. `Constant` → resuelve `ANS` y `MEM` desde el estado; si no están definidos, `UndefinedConstantError`. Un identificador desconocido que no es función ni constante también se reporta como `UndefinedConstantError` (código 4), no como error de sintaxis: `hola` produce ese error, mientras que `hola mundo` produce `ParseError` en la columna de `mundo`.
 
 La posición del operador/nombre se propaga al error para señalar la causa exacta. La evaluación es de abajo hacia arriba y de izquierda a derecha, sin cortocircuitos (no hay operadores lógicos).
 
@@ -222,8 +222,8 @@ Política de exactitud:
 
 - Suma, resta y multiplicación de decimales finitos son exactas mientras el resultado quepa en `prec`; si no, se redondea según la política configurada.
 - La división y las potencias no enteras pueden no ser finitas (`1/3`); se calculan con la precisión configurada y se redondean con la política elegida. "Exacto" significa sin artefactos binarios, no que todo cociente sea finito.
-- Módulo con signo del divisor: `q = (a / b).to_integral_value(rounding=ROUND_FLOOR)` y `r = a - b * q`. Un divisor cero produce `DivisionByZeroError`.
-- Potencia: exponente entero → resultado exacto si cabe; base negativa con exponente no entero → `DomainError`; `0` elevado a negativo → `DivisionByZeroError`; exponentes con valor absoluto mayor que `MAX_POWER_EXPONENT` (10 000) → `NumericOverflowError` para evitar cálculos desmedidos.
+- Módulo con signo del divisor: se calcula con `r = a.remainder(b)`, que es exacto y toma el signo del dividendo; si `r != 0` y el signo de `r` difiere del de `b`, se corrige con `r = r + b`. Este enfoque no depende de la precisión del contexto, a diferencia de derivar el cociente de una división redondeada, que puede dar un resto erróneo con operandos muy grandes. Un divisor cero produce `DivisionByZeroError`.
+- Potencia: exponente entero → resultado exacto si cabe; `0^0 = 1`, igual que Python y `Decimal`, sin error; base negativa con exponente no entero → `DomainError`; `0` elevado a negativo → `DivisionByZeroError`; exponentes con valor absoluto mayor que `MAX_POWER_EXPONENT` (10 000) → `NumericOverflowError` para evitar cálculos desmedidos.
 - Tras cada operación se comprueba `result.is_finite()`; `NaN` o `Infinity` se convierten en error, nunca se imprimen.
 
 Formato de salida (`numeric.format_result`):
@@ -273,7 +273,7 @@ Códigos de salida del modo no interactivo (contrato estable, RNF-19):
 | 5 | error de entrada: límite de longitud/profundidad excedido, fallo de lectura o codificación |
 | 6 | error de extensión: registro inválido o función no registrada al construir el intérprete |
 
-`argparse` ya usa 2 para errores de uso, lo que mantiene la coherencia. En modo interactivo los errores no terminan el proceso: se escriben en `stderr`, se conserva el estado y se vuelve al prompt (RF-16).
+`argparse` ya usa 2 para errores de uso, lo que mantiene la coherencia. Frente a RF-26, el código 2 cubre la categoría de «uso» (flags y argumentos) y el 5 desglosa la de «entrada» (límites y fallos de lectura), de modo que cada categoría del requisito tiene código propio. En modo interactivo los errores no terminan el proceso: se escriben en `stderr`, se conserva el estado y se vuelve al prompt (RF-16).
 
 ## 11. Estado, historial y memoria
 
@@ -298,6 +298,7 @@ Operaciones:
 - `record(expression, result)` añade una entrada con índice consecutivo y actualiza `ans`.
 - `undo()` elimina la última entrada y restaura `ans` al resultado de la entrada anterior, o a `None` si no queda ninguna. No revierte operaciones de memoria.
 - `repeat()` devuelve la expresión de la última entrada; la CLI la vuelve a evaluar y registra una entrada nueva (no reutiliza el resultado).
+- Con el historial vacío, `:undo` y `:repeat` producen `UsageError` con un mensaje claro (por ejemplo, «no hay operaciones en el historial»); el error se muestra en `stderr` sin perder el estado (RF-16).
 - `memory_add(value)` / `memory_subtract(value)` modifican `memory`; no generan entradas de historial.
 - `ANS` referencia `ans`; `MEM` referencia `memory`. Si `ans` es `None`, usar `ANS` produce `UndefinedConstantError`.
 
@@ -320,7 +321,7 @@ Opciones:
 Comportamiento:
 
 - Con `EXPRESIÓN` → modo no interactivo: imprime solo el resultado en `stdout`, errores en `stderr`, y termina con el código correspondiente.
-- Sin expresión → modo interactivo (RF-24). Si `stdin` no es un TTY también se acepta, leyendo línea a línea, para permitir tuberías y pruebas.
+- Sin expresión → modo interactivo (RF-24). Si `stdin` no es un TTY también se acepta, leyendo línea a línea, para permitir tuberías y pruebas. Tras cada resultado se vuelve al prompt: continuar es el comportamiento por defecto y no se pregunta explícitamente tras cada operación; el usuario decide cuándo salir.
 - `--help` termina con 0.
 
 Comandos interactivos (solo en modo interactivo; empiezan por `:` para no colisionar con la aritmética):
@@ -337,7 +338,7 @@ Comandos interactivos (solo en modo interactivo; empiezan por `:` para no colisi
 | `:m- [expr]` | resta de `M` el valor de `expr`; sin argumento usa `ANS` |
 | `:quit`, `:exit`, `:q` | sale con código 0 |
 
-`Ctrl-C` cancela la línea actual y vuelve al prompt; `Ctrl-D` (EOF) sale con 0. Los comandos con argumento (`:m+ 2*3`) tokenizan y evalúan la expresión con el mismo pipeline, sin registrarla en el historial.
+`Ctrl-C` cancela la línea actual y vuelve al prompt; `Ctrl-D` (EOF) sale con 0. Los comandos con argumento (`:m+ 2*3`) tokenizan y evalúan la expresión con el mismo pipeline, sin registrarla en el historial. `:m+` y `:m-` sin argumento con `ANS` indefinido producen el mismo error que usar `ANS` en una expresión (`UndefinedConstantError`), mostrado sin perder el estado (RF-16).
 
 En modo no interactivo, un argumento que empiece por `:` produce `UsageError` (código 2): los comandos son exclusivos de la sesión interactiva.
 
@@ -356,7 +357,7 @@ Pruebas unitarias con `pytest`, parametrizadas por tabla:
 
 - **Tokenizador**: posiciones, números `.5`/`5.`, operadores de dos caracteres, comando al inicio, carácter inválido con columna exacta, `1.2.3`.
 - **Parser**: precedencia y asociatividad (`2+3*4=14`, `2^3^2=512`, `-2^2=-4`, `(-2)^2=4`, `2^-2=0.25`), unarios encadenados, paréntesis anidados, llamadas variádicas, errores de expresión incompleta con posición, paréntesis desbalanceado, profundidad excedida.
-- **Evaluador**: `0.1+0.2=0.3`, `0.1*3=0.3`, módulo con signo del divisor (`-7%3=2`, `7%-3=-2`), división no finita con precisión y redondeo (`1/3` con `prec=5, HALF_UP → 0.33333`), `1/0`, `1%0`, `(-2)^0.5`, `0^-1`, desbordamiento, `ANS`/`MEM`.
+- **Evaluador**: `0.1+0.2=0.3`, `0.1*3=0.3`, módulo con signo del divisor (`-7%3=2`, `7%-3=-2`, resto cero sin cambio de signo, operandos grandes), división no finita con precisión y redondeo (`1/3` con `prec=5, HALF_UP → 0.33333`), `1/0`, `1%0`, `0^0=1`, `(-2)^0.5`, `0^-1`, desbordamiento, `ANS`/`MEM`.
 - **Numérico**: mapeo de modos de redondeo, formato sin ceros finales, `-0 → 0`, notación científica solo en valores extremos.
 - **Registro**: alta de un operador nuevo (`//`) usada de extremo a extremo sin tocar el núcleo, duplicados, aridad inválida, precedencia inválida.
 - **Estado**: registrar, consultar, deshacer con restauración de `ANS`, deshacer con historial vacío, repetir, `M+`/`M-`, independencia entre memoria e historial.
