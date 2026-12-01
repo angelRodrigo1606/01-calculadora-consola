@@ -92,7 +92,7 @@ def tokenize(
 # registry.py (A3)
 class OperatorRegistry:
     def register(self, spec: OperatorSpec) -> None: ...
-    def get(self, symbol: str) -> OperatorSpec: ...
+    def get(self, symbol: str, kind: OperatorKind | None = None) -> OperatorSpec: ...
     def symbols(self) -> list[str]: ...
     def named(self) -> dict[str, OperatorSpec]: ...
 
@@ -133,7 +133,7 @@ def main(argv: Sequence[str] | None = None) -> int: ...
 
 Reglas de contrato:
 
-- A3 congela `OperatorRegistry` antes de que A2 escriba el tokenizador y antes de que A4 escriba el parser.
+- A3 congela `OperatorRegistry` antes de que A2 escriba el tokenizador y antes de que A4 escriba el parser. `get(symbol, kind=None)` distingue infijo de prefijo cuando comparten símbolo.
 - A6 congela `SessionState` antes de que A5 implemente `evaluate` y antes de que A7 lo use.
 - A4 congela `Node` antes de que A5 implemente el evaluador.
 - `evaluate` recibe el contexto ya construido; no crea uno propio, para que la configuración de la CLI sea la única fuente.
@@ -216,7 +216,7 @@ Reglas de contrato:
 **Handoff.**
 
 - A A2: `symbols()` ordenado por longitud y símbolos registrados.
-- A A4: `get`, precedencias, asociatividad, aridades.
+- A A4: `get(symbol, kind)`, precedencias, asociatividad y aridades; usar `kind=SYMBOLIC_PREFIX` para el unario.
 - A A5: `build_registry()`, semántica de cada operador y errores sin posición de `decimal_modulo`/`guarded_power`.
 
 ---

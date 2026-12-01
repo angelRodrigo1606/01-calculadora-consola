@@ -195,10 +195,11 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 - `OperatorSpec` inmutable con `symbol`, `arity: int | None`, `precedence: int`, `associativity`, `evaluate`, `kind`.
 - `OperatorRegistry`:
   - `register(spec)` valida y añade.
-  - `get(symbol)` devuelve la especificación o lanza `RegistryError` con mensaje claro.
-  - `symbols()` devuelve los símbolos simbólicos ordenados por longitud descendente (para el tokenizador).
+  - `get(symbol, kind=None)` devuelve la especificación o lanza `RegistryError` con mensaje claro; sin `kind` devuelve el infijo si existe y con `kind=SYMBOLIC_PREFIX` devuelve el prefijo.
+  - `symbols()` devuelve los símbolos simbólicos únicos ordenados por longitud descendente (para el tokenizador).
   - `named()` devuelve las funciones con nombre.
-- Validaciones: símbolo no vacío, sin espacios, sin duplicados (nombres sin distinguir mayúsculas), precedencia entera positiva, `arity` mayor o igual que 1 o `None`, `associativity != NONE` para operadores binarios, `kind == NAMED` para nombres alfanuméricos y `SYMBOLIC_*` para símbolos.
+- Validaciones: símbolo no vacío, sin espacios, sin duplicados en el mismo `kind` (nombres sin distinguir mayúsculas), precedencia entera positiva, `arity` mayor o igual que 1 o `None`, `associativity != NONE` para operadores binarios, `kind == NAMED` para nombres alfanuméricos y `SYMBOLIC_*` para símbolos.
+- Un mismo símbolo puede coexistir como infijo y prefijo; el registro indexa por `(symbol, kind)`.
 - Un registro se construye vacío y se puebla antes de crear el parser; no se permite mutar mientras se evalúa.
 - Errores de registro usan `RegistryError` (código 6).
 
@@ -223,7 +224,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 - Prefijos: `+`, `-`, derechos.
 - Funciones: `abs(x)`, `max(a, b, ...)`, `min(a, b, ...)`; variádicas con al menos un argumento.
 - Las funciones de evaluación reciben `Sequence[Decimal]` y devuelven `Decimal`; no capturan excepciones de `Decimal` (las traducirá el evaluador con la posición correcta).
-- La división deja propagar `decimal.DivisionByZero`. El módulo se implementa en este módulo como `decimal_modulo(a, b)` con `a.remainder(b)` y corrección de signo del divisor; la potencia usa `guarded_power(base, exponent)`. Ambos lanzan `DivisionByZeroError`, `DomainError` o `NumericOverflowError` con `position=None`; el evaluador completa la posición con `with_position`.
+- La división deja propagar `decimal.DivisionByZero`. El módulo se implementa en este módulo como `decimal_modulo(a, b)` con resto exacto sobre coeficientes enteros (Python 3.11 no tiene `Decimal.remainder`) y signo del divisor; la potencia usa `guarded_power(base, exponent)`. Ambos lanzan `DivisionByZeroError`, `DomainError` o `NumericOverflowError` con `position=None`; el evaluador completa la posición con `with_position`.
 - `abs`/`max`/`min` no deben producir resultados no finitos con entradas finitas.
 - No registrar `sqrt` en v1; queda como extensión.
 

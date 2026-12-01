@@ -185,15 +185,20 @@ class OperatorSpec:
     associativity: Associativity
     evaluate: Callable[[Sequence[Decimal]], Decimal]
     kind: OperatorKind         # SYMBOLIC_INFIX, SYMBOLIC_PREFIX, NAMED
+
+class OperatorRegistry:
+    def get(self, symbol: str, kind: OperatorKind | None = None) -> OperatorSpec: ...
 ```
 
 `OperatorRegistry.register(spec)` valida y rechaza:
 
-- símbolo duplicado (sin distinguir mayúsculas en nombres);
+- símbolo duplicado en el mismo `kind` (sin distinguir mayúsculas en nombres);
 - símbolo vacío o con caracteres no permitidos;
 - precedencia no entera o fuera de rango;
 - aridad menor que 1 (salvo `None`);
 - asociatividad `NONE` en operadores binarios.
+
+Un mismo símbolo puede registrarse como infijo y como prefijo (`+` y `-` lo hacen). Por eso el almacén interno indexa los simbólicos por `(symbol, kind)` y `get` acepta un `kind` opcional: sin él devuelve el infijo si existe; con `kind=SYMBOLIC_PREFIX` devuelve el prefijo. Los nombres de funciones se resuelven sin distinguir mayúsculas.
 
 El registro es inmutable una vez construido el intérprete: se crea una instancia por ejecución y se registran los integrados en `operators.py`. Para añadir `//` o `max`, basta llamar a `register()` antes de construir el parser; ni tokenizador ni parser ni evaluador cambian (RF-29, RNF-20).
 
@@ -222,7 +227,7 @@ Política de exactitud:
 
 - Suma, resta y multiplicación de decimales finitos son exactas mientras el resultado quepa en `prec`; si no, se redondea según la política configurada.
 - La división y las potencias no enteras pueden no ser finitas (`1/3`); se calculan con la precisión configurada y se redondean con la política elegida. "Exacto" significa sin artefactos binarios, no que todo cociente sea finito.
-- Módulo con signo del divisor: se calcula con `r = a.remainder(b)`, que es exacto y toma el signo del dividendo; si `r != 0` y el signo de `r` difiere del de `b`, se corrige con `r = r + b`. Este enfoque no depende de la precisión del contexto, a diferencia de derivar el cociente de una división redondeada, que puede dar un resto erróneo con operandos muy grandes. Un divisor cero produce `DivisionByZeroError`.
+- Módulo con signo del divisor: se calcula el resto exacto sobre los coeficientes enteros de ambos operandos, sin depender de la precisión del contexto. Python 3.11 no expone `Decimal.remainder` como método de instancia, y `Context.remainder` puede fallar con operandos grandes y baja precisión; el cálculo por coeficientes evita ambos problemas. El resto entero de Python ya sigue el signo del divisor, de modo que `-7 % 3 = 2` y `7 % -3 = -2`. Un divisor cero produce `DivisionByZeroError`.
 - Potencia: exponente entero → resultado exacto si cabe; `0^0 = 1`, igual que Python y `Decimal`, sin error; base negativa con exponente no entero → `DomainError`; `0` elevado a negativo → `DivisionByZeroError`; exponentes con valor absoluto mayor que `MAX_POWER_EXPONENT` (10 000) → `NumericOverflowError` para evitar cálculos desmedidos.
 - `decimal_modulo` y `guarded_power` viven en `operators.py` porque son semántica de los operadores `%` y `^`, no utilidades de formato. No reciben la posición del token: lanzan `DivisionByZeroError`, `DomainError` o `NumericOverflowError` con `position=None`. El evaluador completa la posición con `with_position` al invocarlos. `ensure_finite` sí recibe la posición porque lo llama directamente el evaluador.
 - Tras cada operación se comprueba `result.is_finite()`; `NaN` o `Infinity` se convierten en error, nunca se imprimen.
