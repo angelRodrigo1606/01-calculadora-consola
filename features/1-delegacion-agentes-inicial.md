@@ -417,15 +417,15 @@ el siguiente agente.
 
 | Agente | Tareas | Estado | Puerta |
 |---|---|---|---|
-| A1 | T-01–T-03 | Pendiente | H1 |
-| A3 | T-06–T-07 | Pendiente | H2 |
-| A2 | T-04–T-05, T-08 | Pendiente | H3 |
-| A6 | T-15–T-16 | Pendiente | H5 |
-| A4 | T-09–T-11 | Pendiente | H4 |
-| A5 | T-12–T-14 | Pendiente | H6 |
-| A7 | T-17–T-21 | Pendiente | H7 |
-| A8 | T-22–T-23 | Pendiente | H8 |
-| A0 | T-24 | Pendiente | H9 |
+| A1 | T-01–T-03 | Completado | H1 |
+| A3 | T-06–T-07 | Completado | H2 |
+| A2 | T-04–T-05, T-08 | Completado | H3 |
+| A6 | T-15–T-16 | Completado | H5 |
+| A4 | T-09–T-11 | Completado | H4 |
+| A5 | T-12–T-14 | Completado | H6 |
+| A7 | T-17–T-21 | Completado | H7 |
+| A8 | T-22–T-23 | Completado | H8 |
+| A0 | T-24 | Completado | H9 |
 
 ## 11. Cronograma de agentes
 

@@ -7,7 +7,7 @@ Este documento desglosa la implementación de la calculadora descrita en `docs/d
 - **Alcance:** calculadora de expresiones aritméticas por consola, con tokenizador/parser propios, decimal exacto, historial, memoria, modos interactivo y no interactivo, y registro extensible de operadores.
 - **Fuera de alcance:** persistencia de historial o configuración, expresiones multilínea, notación científica de entrada, separadores de miles, variables definidas por el usuario, funciones definidas por el usuario y operadores lógicos. `sqrt` u otras funciones quedan como extensión futura vía registro.
 - **Documentos de referencia:** `docs/objetivo.md`, `docs/stack.md`, `docs/requerimientos-funcionales.md`, `docs/requerimientos-no-funcionales.md`, `docs/diseno-tecnico.md` y `AGENTS.md`.
-- **Estado:** todas las tareas empiezan pendientes. Marcar `[x]` solo cuando se cumplan sus criterios de validación.
+- **Estado:** implementación inicial completada. Todas las tareas T-01 a T-24 están marcadas tras superar sus criterios de validación.
 
 ## 2. Convenciones
 
@@ -51,7 +51,7 @@ T-23, T-24 (tras todo)
 
 ## 4. Fase 0 — Andamiaje y herramientas
 
-### [ ] T-01 · Inicializar el proyecto con uv
+### [x] T-01 · Inicializar el proyecto con uv
 
 **Descripción.** Inicializar el proyecto con `uv init` y completar solo la configuración que uv no genera. Los archivos que uv crea (`pyproject.toml`, `.python-version`, `README.md`, `src/calculator/__init__.py`, `src/calculator/py.typed`, `uv.lock`) no deben crearse a mano; el contenido de ejemplo de `__init__.py` se ajusta en T-02.
 
@@ -78,7 +78,7 @@ T-23, T-24 (tras todo)
 
 ---
 
-### [ ] T-02 · Completar el esqueleto del paquete
+### [x] T-02 · Completar el esqueleto del paquete
 
 **Descripción.** Completar el paquete que uv ya generó, añadiendo solo los archivos que uv no crea.
 
@@ -101,7 +101,7 @@ T-23, T-24 (tras todo)
 
 ---
 
-### [ ] T-03 · Verificar el entorno con uv
+### [x] T-03 · Verificar el entorno con uv
 
 **Descripción.** Comprobar que el entorno gestionado por uv, el descubrimiento de tests y el formateo funcionan antes de escribir lógica.
 
@@ -127,7 +127,7 @@ T-23, T-24 (tras todo)
 
 ## 5. Fase 1 — Errores y tokens
 
-### [ ] T-04 · Implementar la jerarquía de errores y códigos de salida
+### [x] T-04 · Implementar la jerarquía de errores y códigos de salida
 
 **Descripción.** Crear `errors.py` con la excepción base, las subclases del diseño y el enum de códigos de salida. Debe permitir construir mensajes con posición y renderizarlos con señalización de columna.
 
@@ -159,7 +159,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 
 ---
 
-### [ ] T-05 · Implementar el modelo de tokens
+### [x] T-05 · Implementar el modelo de tokens
 
 **Descripción.** Crear `tokens.py` con el enum de tipos de token y el dataclass inmutable que transporta texto, posición y valor decimal.
 
@@ -184,7 +184,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 
 ## 6. Fase 2 — Registro y operadores
 
-### [ ] T-06 · Implementar el registro de operadores
+### [x] T-06 · Implementar el registro de operadores
 
 **Descripción.** Crear `registry.py` con las estructuras que describen operadores y la clase que los valida, almacena y resuelve. Es la pieza que hace extensible el núcleo.
 
@@ -213,7 +213,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 
 ---
 
-### [ ] T-07 · Registrar los operadores integrados
+### [x] T-07 · Registrar los operadores integrados
 
 **Descripción.** Crear `operators.py` con las funciones de evaluación y una fábrica `build_registry()` que registre todos los operadores del diseño.
 
@@ -240,7 +240,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 
 ## 7. Fase 3 — Tokenizador
 
-### [ ] T-08 · Implementar el tokenizador
+### [x] T-08 · Implementar el tokenizador
 
 **Descripción.** Crear `tokenizer.py` con una función pura `tokenize(source, registry, *, allow_command=False) -> list[Token]` que convierta la línea en tokens y señale errores léxicos con posición exacta.
 
@@ -280,7 +280,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 
 ## 8. Fase 4 — AST y parser
 
-### [ ] T-09 · Definir el AST
+### [x] T-09 · Definir el AST
 
 **Descripción.** Crear `ast_nodes.py` con los nodos inmutables que produce el parser y consume el evaluador.
 
@@ -305,7 +305,7 @@ error de sintaxis (columna 5): se esperaba un operando después de '*'
 
 ---
 
-### [ ] T-10 · Implementar el parser por descenso recursivo
+### [x] T-10 · Implementar el parser por descenso recursivo
 
 **Descripción.** Crear `parser.py` con una clase `Parser` que convierta tokens en AST usando precedence climbing dirigido por el registro. Debe producir errores con posición y causa y respetar el límite de profundidad.
 
@@ -357,7 +357,7 @@ Además: profundidad por encima de `--max-depth` lanza `InputLimitError`; un reg
 
 ---
 
-### [ ] T-11 · Completar la suite del parser
+### [x] T-11 · Completar la suite del parser
 
 **Descripción.** Consolidar las pruebas del parser en casos parametrizados y añadir las de errores, profundidad y extensibilidad que no se hayan cubierto en T-10.
 
@@ -381,7 +381,7 @@ Además: profundidad por encima de `--max-depth` lanza `InputLimitError`; un reg
 
 ## 9. Fase 5 — Núcleo numérico y evaluador
 
-### [ ] T-12 · Implementar utilidades numéricas
+### [x] T-12 · Implementar utilidades numéricas
 
 **Descripción.** Crear `numeric.py` con la construcción del contexto decimal, el mapeo de modos de redondeo, la validación de configuración, la comprobación de finitud y el formateo de resultados. La semántica de módulo y potencia vive en `operators.py` (T-07).
 
@@ -404,7 +404,7 @@ Además: profundidad por encima de `--max-depth` lanza `InputLimitError`; un reg
 
 ---
 
-### [ ] T-13 · Implementar el evaluador
+### [x] T-13 · Implementar el evaluador
 
 **Descripción.** Crear `evaluator.py` con una función `evaluate(node, registry, state, context) -> Decimal` que recorra el AST y traduzca excepciones de `decimal` a errores propios con posición.
 
@@ -451,7 +451,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ---
 
-### [ ] T-14 · Completar la suite numérica y del evaluador
+### [x] T-14 · Completar la suite numérica y del evaluador
 
 **Descripción.** Consolidar pruebas parametrizadas de exactitud, redondeo, errores y límites, incluyendo los casos del diseño.
 
@@ -476,7 +476,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ## 10. Fase 6 — Estado, historial y memoria
 
-### [ ] T-15 · Implementar el estado de sesión
+### [x] T-15 · Implementar el estado de sesión
 
 **Descripción.** Crear `state.py` con `HistoryEntry` y `SessionState`, incluyendo registro, consulta, deshacer, repetir y memoria.
 
@@ -502,7 +502,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ---
 
-### [ ] T-16 · Completar la suite del estado
+### [x] T-16 · Completar la suite del estado
 
 **Descripción.** Añadir las pruebas de interacción entre historial, `ANS` y memoria, incluidas las secuencias que usa la CLI.
 
@@ -526,7 +526,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ## 11. Fase 7 — CLI no interactiva
 
-### [ ] T-17 · Implementar el modo no interactivo
+### [x] T-17 · Implementar el modo no interactivo
 
 **Descripción.** Completar `cli.py` con `argparse`, flags de configuración, construcción del registro/parser/evaluador y mapeo de errores a códigos de salida.
 
@@ -549,13 +549,13 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 **Depende de.** T-13, T-15, T-07.
 
-**Validación.** Pruebas con `capsys` o `subprocess`: `calc "2+3"` → `5`, código 0; `calc "1+"` → código 3 con columna; `calc "1/0"` → 4; `calc "1%0"` → 4; `calc "1" -p 0` → 2; `calc "1" -r NOPE` → 2; `calc ":history"` → 2; `calc "1" --max-length 1` → 5; `calc "hola"` → 4; `--help` → 0; salida solo en `stdout`, errores solo en `stderr`.
+**Validación.** Pruebas con `capsys` o `subprocess`: `calc "2+3"` → `5`, código 0; `calc "1+"` → código 3 con columna; `calc "1/0"` → 4; `calc "1%0"` → 4; `calc "1" -p 0` → 2; `calc "1" -r NOPE` → 2; `calc ":history"` → 2; `calc "12" --max-length 1` → 5; `calc "hola"` → 4; `--help` → 0; salida solo en `stdout`, errores solo en `stderr`.
 
 **Commit sugerido.** `feat(cli): añade el modo no interactivo y los códigos de salida`
 
 ---
 
-### [ ] T-18 · Completar la suite de la CLI no interactiva
+### [x] T-18 · Completar la suite de la CLI no interactiva
 
 **Descripción.** Cubrir el contrato de flags, salida y códigos de salida, incluyendo el entry point instalado.
 
@@ -580,7 +580,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ## 12. Fase 8 — CLI interactiva
 
-### [ ] T-19 · Implementar el bucle interactivo
+### [x] T-19 · Implementar el bucle interactivo
 
 **Descripción.** Añadir a `cli.py` la sesión interactiva con prompt, evaluación, manejo de errores sin salir y finalización por comandos o EOF.
 
@@ -605,7 +605,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ---
 
-### [ ] T-20 · Implementar los comandos interactivos
+### [x] T-20 · Implementar los comandos interactivos
 
 **Descripción.** Añadir el despacho de comandos `:` con historial, repetir, deshacer, memoria, ayuda y salida.
 
@@ -636,7 +636,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ---
 
-### [ ] T-21 · Completar la suite interactiva y de comandos
+### [x] T-21 · Completar la suite interactiva y de comandos
 
 **Descripción.** Cubrir secuencias completas de sesión, incluyendo errores, deshacer, repetir, memoria y salida.
 
@@ -660,7 +660,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ## 13. Fase 9 — Extensibilidad de extremo a extremo
 
-### [ ] T-22 · Validar la extensión sin tocar el núcleo
+### [x] T-22 · Validar la extensión sin tocar el núcleo
 
 **Descripción.** Añadir una prueba de integración que registre un operador nuevo y lo use con el pipeline completo, demostrando RF-29 y RNF-20.
 
@@ -684,7 +684,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ## 14. Fase 10 — Calidad, humo y cierre
 
-### [ ] T-23 · Ejecutar la puerta de calidad
+### [x] T-23 · Ejecutar la puerta de calidad
 
 **Descripción.** Verificar formato, lint, pruebas, cobertura y ausencia de evaluación dinámica antes de cerrar.
 
@@ -709,7 +709,7 @@ Además: el contexto global de `decimal` no cambia tras evaluar; todo `CalcError
 
 ---
 
-### [ ] T-24 · Pruebas de humo, documentación y cierre
+### [x] T-24 · Pruebas de humo, documentación y cierre
 
 **Descripción.** Ejecutar un guion manual de extremo a extremo, actualizar la documentación si hubo desviaciones y cerrar la implementación.
 
