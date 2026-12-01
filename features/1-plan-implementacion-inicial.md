@@ -51,61 +51,67 @@ T-23, T-24 (tras todo)
 
 ## 4. Fase 0 — Andamiaje y herramientas
 
-### [ ] T-01 · Configurar empaquetado y herramientas
+### [ ] T-01 · Inicializar el proyecto con uv
 
-**Descripción.** Crear `pyproject.toml` con el paquete instalable en modo `src/`, el entry point de consola y la configuración de Ruff y pytest. Debe declarar Python 3.11+ y no añadir dependencias de ejecución.
+**Descripción.** Inicializar el proyecto con `uv init` y completar solo la configuración que uv no genera. Los archivos que uv crea (`pyproject.toml`, `.python-version`, `README.md`, `src/calculator/__init__.py`, `src/calculator/py.typed`, `uv.lock`) no deben crearse a mano; el contenido de ejemplo de `__init__.py` se ajusta en T-02.
 
 **Detalle.**
 
-- `[project]`: nombre `calculadora-consola`, versión `0.1.0`, descripción, `requires-python = ">=3.11"`, `dependencies = []` y licencia si se decide.
-- `[project.scripts]`: `calc = "calculator.cli:main"`.
-- `[project.optional-dependencies]`: grupo `dev` con `pytest` y `ruff` (Ruff es herramienta de desarrollo, no librería de ejecución).
-- `[tool.setuptools]`: `package-dir = {"" = "src"}` y paquetes descubiertos en `src`.
-- `[tool.ruff]`: `line-length = 100`, `target-version = "py311"`, `src = ["src", "tests"]`.
-- `[tool.ruff.lint]`: reglas al menos `E`, `F`, `I`, `UP`, `B`, `SIM`.
-- `[tool.pytest.ini_options]`: `testpaths = ["tests"]`, `addopts = "-q"` (o `-ra`), `pythonpath = ["src"]` solo si no se instala el paquete.
+- Desde la raíz del repositorio: `uv init --lib --name calculator --vcs none --no-workspace --python 3.11 --description "Calculadora de expresiones aritméticas por consola" .`
+- uv genera el layout `src/` con `src/calculator/__init__.py`, `src/calculator/py.typed`, `pyproject.toml`, `.python-version` y `README.md`. No volver a crear esos archivos ni sobrescribirlos con plantillas propias.
+- Añadir las herramientas de desarrollo con `uv add --dev pytest ruff`. uv actualiza `pyproject.toml`, crea `uv.lock` y sincroniza `.venv`; no editar esas secciones ni el lock a mano.
+- Completar en `pyproject.toml` solo lo que uv no genera:
+  - `[project.scripts]` con `calc = "calculator.cli:main"`.
+  - `[tool.ruff]` con `line-length = 100`, `target-version = "py311"`, `src = ["src", "tests"]`.
+  - `[tool.ruff.lint]` con al menos `E`, `F`, `I`, `UP`, `B`, `SIM`.
+  - `[tool.pytest.ini_options]` con `testpaths = ["tests"]` y `addopts = "-q"`.
+- Mantener el nombre `calculator` y el backend `uv_build` generados por uv; no sustituirlos por setuptools.
+- `.gitignore` ya existe en el repositorio; no recrearlo.
 
-**Archivos.** `pyproject.toml`.
+**Archivos.** `pyproject.toml`, `.python-version`, `README.md`, `src/calculator/__init__.py`, `src/calculator/py.typed` y `uv.lock` (generados por uv), más los ajustes de configuración añadidos a `pyproject.toml`.
 
 **Depende de.** Nada.
 
-**Validación.** `python -m pip install -e ".[dev]"` termina sin errores; `ruff --version` y `pytest --version` funcionan; `python -c "import calculator"` funciona tras T-02.
+**Validación.** `uv sync` termina sin errores; `uv run ruff --version` y `uv run pytest --version` funcionan; `uv run python -c "import calculator"` funciona tras T-02.
 
-**Commit sugerido.** `chore: configura empaquetado y herramientas de desarrollo`
+**Commit sugerido.** `chore: inicializa el proyecto con uv`
 
 ---
 
-### [ ] T-02 · Crear el esqueleto del paquete
+### [ ] T-02 · Completar el esqueleto del paquete
 
-**Descripción.** Crear la estructura mínima de `src/calculator/` y `tests/` para que el proyecto se pueda instalar y ejecutar, sin lógica de negocio todavía.
+**Descripción.** Completar el paquete que uv ya generó, añadiendo solo los archivos que uv no crea.
 
 **Detalle.**
 
-- `src/calculator/__init__.py` con `__version__ = "0.1.0"` y sin imports pesados.
-- `src/calculator/__main__.py` que delegue en `calculator.cli.main` y propague el código de salida con `raise SystemExit(main())`.
-- `src/calculator/cli.py` con una función `main(argv: Sequence[str] | None = None) -> int` que de momento devuelva 0. Se completará en T-17; no debe contener lógica aritmética.
-- `tests/__init__.py` no es necesario con pytest; crear `tests/conftest.py` vacío solo si se necesita configuración compartida (evitar archivos vacíos innecesarios).
-- Verificar que `python -m calculator` arranca y termina con 0.
+- `src/calculator/__init__.py` ya existe: sustituir la función de ejemplo `hello()` por `__version__ = "0.1.0"`. No volver a crear el archivo.
+- `src/calculator/__main__.py` (uv no lo crea): delegar en `calculator.cli.main` y propagar el código de salida con `raise SystemExit(main())`.
+- `src/calculator/cli.py` (uv no lo crea): `main(argv: Sequence[str] | None = None) -> int` que de momento devuelva 0. Se completará en T-17; no debe contener lógica aritmética.
+- No tocar `src/calculator/py.typed`, `README.md` ni `.python-version`: son artefactos de uv.
+- `tests/` (uv no lo crea): no usar `tests/__init__.py` con pytest; crear `tests/conftest.py` vacío solo si se necesita configuración compartida.
+- Verificar que `uv run python -m calculator` arranca y termina con 0.
 
-**Archivos.** `src/calculator/__init__.py`, `src/calculator/__main__.py`, `src/calculator/cli.py`.
+**Archivos.** `src/calculator/__init__.py` (editar el generado), `src/calculator/__main__.py` y `src/calculator/cli.py`.
 
 **Depende de.** T-01.
 
-**Validación.** `python -m calculator` no lanza excepción; `calc --help` (tras instalar) tampoco, aunque la ayuda real llegue en T-17.
+**Validación.** `uv run python -m calculator` no lanza excepción; `uv run calc` tampoco, aunque la ayuda real llegue en T-17.
 
-**Commit sugerido.** `chore: crea esqueleto del paquete calculator`
+**Commit sugerido.** `chore: completa el esqueleto del paquete calculator`
 
 ---
 
-### [ ] T-03 · Verificar el entorno de desarrollo
+### [ ] T-03 · Verificar el entorno con uv
 
-**Descripción.** Comprobar que la instalación editable, el descubrimiento de tests y el formateo funcionan antes de escribir lógica.
+**Descripción.** Comprobar que el entorno gestionado por uv, el descubrimiento de tests y el formateo funcionan antes de escribir lógica.
 
 **Detalle.**
 
-- Ejecutar `python -m pip install -e ".[dev]"`.
-- Ejecutar `ruff format --check .` y `ruff check .`.
-- Ejecutar `pytest` con una prueba trivial temporal o con la colección vacía.
+- Ejecutar `uv sync` para sincronizar el entorno desde `uv.lock`.
+- Ejecutar `uv run ruff format --check .` y `uv run ruff check .`.
+- Ejecutar `uv run pytest --collect-only` (o `uv run pytest` cuando exista la primera prueba real).
+- Ejecutar `uv run python -m calculator`.
+- No usar `pip`, `python -m venv` ni un entorno virtual externo: uv es la única vía de instalación y ejecución.
 - Documentar en el commit cualquier ajuste de configuración necesario.
 - No dejar pruebas temporales en el árbol.
 
@@ -113,9 +119,9 @@ T-23, T-24 (tras todo)
 
 **Depende de.** T-01, T-02.
 
-**Validación.** Los tres comandos terminan con código 0 (pytest puede reportar "no tests ran" con código 5; en ese caso añadir la primera prueba real en T-04 antes de continuar o usar `pytest --collect-only`).
+**Validación.** `uv sync`, `uv run ruff format --check`, `uv run ruff check` y `uv run python -m calculator` terminan con código 0. `uv run pytest --collect-only` puede devolver 5 si aún no hay pruebas; en ese caso se acepta como verificación de descubrimiento y se resuelve en T-04.
 
-**Commit sugerido.** Se incluye en el commit de T-02 o en uno `chore: verifica el entorno de desarrollo`.
+**Commit sugerido.** `chore: verifica el entorno con uv`
 
 ---
 
@@ -365,7 +371,7 @@ Además: profundidad por encima de `--max-depth` lanza `InputLimitError`; un reg
 
 **Depende de.** T-10.
 
-**Validación.** `pytest tests/test_parser.py` en verde y cobertura de `parser.py` ≥ 90 %.
+**Validación.** `uv run pytest tests/test_parser.py` en verde y cobertura de `parser.py` ≥ 90 %.
 
 **Commit sugerido.** `test(parser): cubre precedencia, errores y límites`
 
@@ -681,10 +687,10 @@ Además: el contexto global de `decimal` no cambia tras evaluar; posiciones de e
 
 **Detalle.**
 
-- `ruff format --check .` sin cambios pendientes.
-- `ruff check .` sin errores.
-- `pytest` completo en verde.
-- Cobertura ≥ 90 % en `tokenizer`, `parser`, `numeric`, `registry`, `evaluator`, `state` y `cli` (por ejemplo con `coverage run -m pytest` + `coverage report`; si se añade `pytest-cov`, declararlo como herramienta de desarrollo).
+- `uv run ruff format --check .` sin cambios pendientes.
+- `uv run ruff check .` sin errores.
+- `uv run pytest` completo en verde.
+- Cobertura ≥ 90 % en `tokenizer`, `parser`, `numeric`, `registry`, `evaluator`, `state` y `cli` (por ejemplo con `uv run --with coverage coverage run -m pytest` + `uv run --with coverage coverage report`; si se añade `coverage` o `pytest-cov` como herramienta permanente, hacerlo con `uv add --dev`).
 - Buscar `eval(`, `exec(`, `compile(` en `src/` y confirmar que no se usan sobre entrada del usuario.
 - Revisar que no haya `print` de depuración, imports sin usar ni `except Exception: pass`.
 - Comprobar que el contexto global de `decimal` no se muta (prueba existente).
@@ -734,8 +740,8 @@ Además: el contexto global de `decimal` no cambia tras evaluar; posiciones de e
 
 | Orden | Commit |
 |---|---|
-| 1 | `chore: configura empaquetado y herramientas de desarrollo` |
-| 2 | `chore: crea esqueleto del paquete calculator` |
+| 1 | `chore: inicializa el proyecto con uv` |
+| 2 | `chore: completa el esqueleto del paquete calculator` |
 | 3 | `feat(errors): define errores tipados y códigos de salida` |
 | 4 | `feat(tokens): añade el modelo de tokens` |
 | 5 | `feat(registry): implementa el registro de operadores` |
@@ -764,7 +770,7 @@ Una tarea se considera terminada cuando:
 
 1. El código nuevo tiene anotaciones de tipo y docstrings en español.
 2. Las pruebas de la tarea pasan y no rompen las anteriores.
-3. `ruff format` y `ruff check` están limpios.
+3. `uv run ruff format` y `uv run ruff check` están limpios.
 4. No se usa `eval`, `exec` ni `compile` sobre entrada del usuario.
 5. Los errores nuevos tienen posición, causa y código coherentes con el diseño.
 6. La documentación sigue siendo cierta; cualquier desviación se refleja primero en `docs/`.

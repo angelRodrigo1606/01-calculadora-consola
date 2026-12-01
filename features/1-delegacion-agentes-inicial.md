@@ -12,7 +12,7 @@ Reglas comunes para todos los agentes:
 - No usar `eval`, `exec` ni `compile` sobre entrada del usuario.
 - No modificar `docs/` para adaptarla al código; si hay una desviación, detenerse y consultar al coordinador.
 - Entregar commits Conventional Commits según `AGENTS.md`, uno por tarea o por bloque coherente.
-- Antes de cada entrega: `ruff format`, `ruff check`, `pytest` y revisar que no se rompan pruebas ajenas.
+- Antes de cada entrega: `uv run ruff format`, `uv run ruff check`, `uv run pytest` y revisar que no se rompan pruebas ajenas.
 - No hacer merge a `main`; el coordinador integra en el orden de la sección 7.
 
 ## 2. Equipo de agentes
@@ -158,19 +158,19 @@ Reglas de contrato:
 
 ### A1 · Infraestructura
 
-**Misión.** Dejar un proyecto instalable, con herramientas y esqueleto, antes de que nadie escriba lógica.
+**Misión.** Dejar un proyecto instalable con uv, con herramientas y esqueleto, antes de que nadie escriba lógica.
 
 **Tareas.**
 
-- **T-01:** `pyproject.toml` con paquete `src/`, entry point `calc`, grupo `dev`, Ruff y pytest.
-- **T-02:** `__init__.py` con `__version__`, `__main__.py` con `SystemExit(main())`, `cli.py` con un `main` stub que devuelva 0.
-- **T-03:** instalar en editable y verificar `ruff` y `pytest`.
+- **T-01:** ejecutar `uv init --lib --name calculator --vcs none --no-workspace --python 3.11 --description "Calculadora de expresiones aritméticas por consola" .`; añadir herramientas con `uv add --dev pytest ruff`; completar en `pyproject.toml` solo el script `calc`, la configuración de Ruff y la de pytest.
+- **T-02:** sustituir el ejemplo `hello()` del `__init__.py` generado por `__version__`; añadir `__main__.py` con `SystemExit(main())` y `cli.py` con un `main` stub que devuelva 0.
+- **T-03:** ejecutar `uv sync`, `uv run ruff format --check .`, `uv run ruff check .`, `uv run pytest --collect-only` y `uv run python -m calculator`.
 
-**Restricciones.** No implementar aritmética en `cli.py`; el stub solo permite arrancar. No añadir dependencias de ejecución.
+**Restricciones.** No crear a mano `pyproject.toml`, `.python-version`, `README.md`, `src/calculator/__init__.py`, `src/calculator/py.typed` ni `uv.lock`: los genera uv. No usar `pip`, `setuptools`, `python -m venv` ni entornos virtuales externos. No implementar aritmética en `cli.py`; el stub solo permite arrancar. No añadir dependencias de ejecución.
 
-**Salida.** Paquete instalable, `python -m calculator` con código 0, suite vacía ejecutable.
+**Salida.** Proyecto gestionado por uv con `uv.lock`, `src/calculator/__init__.py` generado y ajustado, `python -m calculator` con código 0 y suite vacía ejecutable.
 
-**Handoff.** Avisar a A2, A3, A4, A5, A6, A7 y A8 de que el entorno está listo. Entregar `pyproject.toml` y el stub de `cli.py`.
+**Handoff.** Avisar a A2, A3, A4, A5, A6, A7 y A8 de que el entorno está listo. Entregar `pyproject.toml`, `uv.lock` y el stub de `cli.py`; indicar que la instalación y ejecución se hacen con `uv sync` y `uv run`.
 
 ---
 
@@ -321,7 +321,7 @@ Reglas de contrato:
 **Tareas.**
 
 - **T-22:** prueba E2E con `//` y `pow2(x)` registrados desde la API pública; conflicto de registro.
-- **T-23:** `ruff format --check`, `ruff check`, `pytest`, cobertura ≥ 90 %, búsqueda de `eval/exec/compile`, revisión de `except Exception: pass`, contexto global de `decimal`, tabla de códigos.
+- **T-23:** `uv run ruff format --check`, `uv run ruff check`, `uv run pytest`, cobertura ≥ 90 % con `uv run --with coverage`, búsqueda de `eval/exec/compile`, revisión de `except Exception: pass`, contexto global de `decimal`, tabla de códigos.
 
 **Restricciones.** No corregir producción por su cuenta: si encuentra un fallo, abre una incidencia para el agente dueño y espera la corrección. Solo puede tocar `tests/test_extension.py`, `tests/conftest.py` y configuración de cobertura acordada con A1.
 
@@ -337,7 +337,8 @@ Reglas de contrato:
 
 | Archivo o directorio | Dueño | Regla |
 |---|---|---|
-| `pyproject.toml` | A1 | Cambios de cobertura/herramientas se acuerdan con A8 |
+| `pyproject.toml` | A1 | Generado por uv; A1 solo añade script y configuración de herramientas |
+| `uv.lock`, `.python-version`, `README.md`, `src/calculator/py.typed` | A1 | Artefactos de uv; no recrearlos a mano |
 | `src/calculator/__init__.py`, `__main__.py` | A1 | Solo A1 tras T-02 |
 | `src/calculator/cli.py` | A1 hasta T-02; A7 desde T-17 | Sin ediciones simultáneas |
 | `src/calculator/errors.py`, `tokens.py`, `tokenizer.py` | A2 | — |
@@ -359,7 +360,7 @@ Reglas de contrato:
 
 | Puerta | Cuándo | Entrega | Consumidores | Criterio de aceptación |
 |---|---|---|---|---|
-| **H1** | Tras T-03 | Paquete instalable y stub | Todos | `pip install -e ".[dev]"`, `pytest --collect-only`, `ruff check` |
+| **H1** | Tras T-03 | Proyecto uv y stub | Todos | `uv sync`, `uv run pytest --collect-only`, `uv run ruff check`, `uv run python -c "import calculator"` |
 | **H2** | Tras T-06 | API de registro | A2, A4, A5 | `register/get/symbols/named` con pruebas verdes |
 | **H3** | Tras T-08 | Tokenizador | A4, A7 | Matriz de T-08 y `EOF` correcto |
 | **H4** | Tras T-10 | AST y parser | A5 | Matriz de T-10 y `InputLimitError` |
@@ -381,7 +382,7 @@ Orden de integración en `main`:
 8. A8 (`test/quality`).
 9. A0 (cierre y tag).
 
-Regla de merge: cada rama debe estar rebasada sobre `main`, con la suite completa en verde. A0 ejecuta `pytest` y `ruff check` tras cada merge; si falla, rechaza la rama y avisa al dueño.
+Regla de merge: cada rama debe estar rebasada sobre `main`, con `uv.lock` actualizado y la suite completa en verde. A0 ejecuta `uv sync`, `uv run pytest` y `uv run ruff check` tras cada merge; si falla, rechaza la rama y avisa al dueño.
 
 ## 8. Riesgos y mitigaciones
 
@@ -392,6 +393,7 @@ Regla de merge: cada rama debe estar rebasada sobre `main`, con la suite complet
 | A2 espera a A3 por `symbols()` | Bloqueo del tokenizador | A3 prioriza T-06 sobre T-07 y entrega H2 en cuanto termina |
 | A5 espera parser y estado | Bloqueo del evaluador | A5 adelanta T-12; usa un doble de estado si H5 aún no llega, y sustituye por la interfaz real en T-13 |
 | Conflictos en `cli.py` | Merges rotos | A1 solo crea el stub; A7 es el único dueño desde T-17 |
+| Duplicar archivos que genera uv | Configuración divergente y lock desincronizado | A1 es el único dueño de T-01; usar `uv init`, `uv add` y `uv sync`, nunca escribir `uv.lock` a mano |
 | Cobertura insuficiente al final | Bloquea el cierre | Cada agente cubre ≥ 90 % de sus módulos; A8 mide en H8 |
 | Fechas del cronograma | Expectativas irreales | Son ilustrativas y de esfuerzo; las puertas H1–H9 son el compromiso real |
 
